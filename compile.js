@@ -1269,6 +1269,9 @@ function compile(input, { target = 'node' } = {}) {
   for (let node of walkProgram(program)) {
     if (node.type === 'rule') {
       let rule = node.node
+      if (ruleMap.has(rule.name)) {
+        throw new Error(`Duplicate rule: ${rule.name}`);
+      }
       let ruleFunctionName = `peg$rule$${rule.name}`;
       let parsedRule = { ruleFunctionName, asReference: new Identifier(ruleFunctionName), rule };
       parsedRules.push(parsedRule);
