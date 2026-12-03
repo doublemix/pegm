@@ -260,6 +260,9 @@ function generateExpression(target, expression, code, context, secondaryTarget =
   else if (expression.type === 'ruleReference') generateRuleReference(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'class') generateClass(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'any') generateAny(target, expression, code, context, secondaryTarget);
+  else if (expression.type === 'eof') generateEof(target, expression, code, context, secondaryTarget);
+  else if (expression.type === 'empty') generateEmpty(target, expression, code, context, secondaryTarget);
+  else if (expression.type === 'fail') generateFail(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'lookahead') generateLookahead(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'optional') generateOptional(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'repeated') generateRepeated(target, expression, code, context, secondaryTarget);
@@ -454,6 +457,18 @@ function generateAny(target, expression, code, context, secondaryTarget) {
   assignTargets(code, target, secondaryTarget, raw`${context.utils.matchAny}();`);
 }
 
+function generateEof(target, expression, code, context, secondaryTarget) {
+  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchEof}();`);
+}
+
+function generateEmpty(target, expression, code, context, secondaryTarget) {
+  assignTargets(code, target, secondaryTarget, raw`${context.utils.success}(null);`);
+}
+
+function generateFail(target, expression, code, context, secondaryTarget) {
+  assignTargets(code, target, secondaryTarget, raw`${context.utils.failure}({ fail: true });`);
+}
+
 function generateLookahead(target, expression, code, context, secondaryTarget) {
   let mark = code.variable('m', { alwaysIncludeIndex: true });
   code.addLine`${mark} = ${context.utils.mark}();`
@@ -468,7 +483,11 @@ function generateLookahead(target, expression, code, context, secondaryTarget) {
   }
   let thenBlock = new BlockWriter(code);
   code.addLine` ${thenBlock}`;
-  assignTargets(thenBlock, target, secondaryTarget, raw`${context.utils.success}(null);`);
+  if (expression.lookaheadType === 'positive') {
+    assignTargets(thenBlock, target, secondaryTarget, raw`${context.utils.success}(${target}.v);`);
+  } else if (expression.lookaheadType === 'negative') {
+    assignTargets(thenBlock, target, secondaryTarget, raw`${context.utils.success}(null);`);
+  }
   let elseBlock = new BlockWriter(code);
   code.addLine`else ${elseBlock}`;
   assignTargets(elseBlock, target, secondaryTarget, raw`${context.utils.failure}();`);
@@ -882,7 +901,6 @@ function* walkExpression(expression) {
       }
     }
   }
-  else if (expression.type === 'any') { }
   else if (expression.type === 'matchText') {
     yield* walkJavascriptExpression(expression.expression);
   }
@@ -896,6 +914,10 @@ function* walkExpression(expression) {
   else if (expression.type === 'value') {
     yield* walkJavascriptExpression(expression.expression);
   }
+  else if (expression.type === 'any') { }
+  else if (expression.type === 'eof') { }
+  else if (expression.type === 'empty') { }
+  else if (expression.type === 'fail') { }
   else {
     throw new Error(`Unknown expression type: ${expression.type}`);
   }
@@ -905,7 +927,27 @@ function* walkJavascriptExpression(expression) {
   yield { type: 'javascriptExpression', node: expression };
 }
 
-const unpickedTypes = new Set(['lookahead', 'guard']);
+const expressionTypeInfo = {
+  sequence: { unpicked: false, hasValue: true },
+  choice: { unpicked: false, hasValue: true },
+  literal: { unpicked: false, hasValue: true },
+  ruleReference: { unpicked: false, hasValue: true },
+  class: { unpicked: false, hasValue: true },
+  any: { unpicked: false, hasValue: true },
+  eof: { unpicked: true, hasValue: false },
+  empty: { unpicked: true, hasValue: false },
+  fail: { unpicked: true, hasValue: false },
+  lookahead: { unpicked: true, hasValue: (expression) => expression.lookaheadType === 'positive' },
+  optional: { unpicked: false, hasValue: true },
+  repeated: { unpicked: false, hasValue: true },
+  group: { unpicked: false, hasValue: true },
+  text: { unpicked: false, hasValue: true },
+  defaultValue: { unpicked: false, hasValue: true },
+  guard: { unpicked: true, hasValue: false },
+  matchText: { unpicked: false, hasValue: true },
+  iterated: { unpicked: false, hasValue: true },
+  value: { unpicked: false, hasValue: true },
+}
 
 function mapSequenceItemForReturnType(item, index) {
   let { localName: explicitLocalName, isSpread, pluckType, pluckName = null } = item;
@@ -918,7 +960,12 @@ function mapSequenceItemForReturnType(item, index) {
 
   let actualPluckName = pluckName?.name ?? null;
 
-  let isUnpicked = unpickedTypes.has(item.expression.type);
+  let expressionType = expressionTypeInfo[item.expression.type];
+  if (!expressionType) {
+    throw new Error(`Missing expression type info: ${item.expression.type}`);
+  }
+  let isUnpicked = expressionType?.unpicked;
+  let hasValue = expressionType.hasValue instanceof Function ? expressionType.hasValue(item.expression) : expressionType.hasValue;
 
   return {
     index,
@@ -930,6 +977,7 @@ function mapSequenceItemForReturnType(item, index) {
     localName,
     pluckName: actualPluckName,
     isUnpicked,
+    hasValue,
   }
 }
 function addSequenceReturnType(sequence) {
@@ -961,7 +1009,7 @@ function addSequenceReturnType(sequence) {
       type: 'action',
     }
   } else {
-    let returnType, isImplicitNamedReturn = false;
+    let returnType;
     if (hasStandardPluck) returnType = 'standard'
     if (hasNamedPluck) returnType = 'named';
 
@@ -973,6 +1021,9 @@ function addSequenceReturnType(sequence) {
 
     if (hasPluck) pickedItems = items.filter(item => item.isPluck || item.isSpread);
     else pickedItems = items.filter(item => !item.isUnpicked);
+
+    if (pickedItems.some(item => !item.hasValue))
+      throw new Error(`Cannot return value from expression without a value`);
 
     if (returnType === 'named') {
       returnInfo = {
@@ -1140,6 +1191,15 @@ function compile(input, { target = 'node' } = {}) {
   })
   parseFn.addLine`${matchAnyFn}`;
 
+  let matchEofFn = parseFunction(function peg$matchEof() {
+    if (peg$index === peg$source.length) {
+      return peg$success(null);
+    } else {
+      return peg$failure({ eof: true });
+    }
+  })
+  parseFn.addLine`${matchEofFn}`;
+
   let markFn = parseFunction(function peg$mark() {
     let position = peg$index;
     let line = peg$line;
@@ -1164,6 +1224,7 @@ function compile(input, { target = 'node' } = {}) {
     utils: {
       matchText: matchTextFn.asReference,
       matchAny: matchAnyFn.asReference,
+      matchEof: matchEofFn.asReference,
       mark: markFn.asReference,
       success: success.asReference,
       failure: failure.asReference,
@@ -1389,7 +1450,7 @@ function compile(input, { target = 'node' } = {}) {
         }
         handled = true;
       }
-      if (expression.type === 'class' || expression.type === 'literal' || expression.type === 'any') {
+      if (expression.type === 'class' || expression.type === 'literal' || expression.type === 'any' || expression.type === 'eof' || expression.type === 'empty' || expression.type === 'fail') {
         handled = true;
       }
       if (expression.type === 'matchText') {

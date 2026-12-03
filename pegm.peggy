@@ -273,9 +273,12 @@ PrimaryExpression
   / info:Literal { return { type: 'literal', ...info }; }
   / info:Class { return { type: 'class', ...info }; }
   / '(' _ expression:Expression _ ')' { return { type: 'group', expression }; }
-  / Any { return { type: 'any' }; }
   / info:Guard { return { type: 'guard', ...info }; }
   / info:MatchText { return { type: 'matchText', ...info }; }
+  / ANY { return { type: 'any' }; }
+  / EMPTY { return { type: 'empty' }; }
+  / FAIL { return { type: 'fail' }; }
+  / EOF { return { type: 'eof' }; }
 
 RuleReference
   = !RuleHeader name:Identifier args:RuleArguments? {
@@ -339,10 +342,6 @@ ClassEscapeSequence
   = ']' { return { character: ']' }; }
   / '-' { return { character: '-' }; }
   / character:EscapeSequence { return { character }; }
-
-Any
-  = '.'
-  / ANY
 
 Guard
   = REQUIRE _ action:JavascriptExpression {
@@ -444,6 +443,15 @@ REQUIRE
 
 ANY
   = '?any' _Z
+
+EMPTY
+  = '?empty' _Z
+
+FAIL
+  = '?fail' _Z
+
+EOF
+  = '?eof' _Z
 
 _
   = Whitespace*
