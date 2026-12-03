@@ -207,7 +207,7 @@ function peg$parse(input, options) {
   const peg$c39 = "u";
   const peg$c40 = "?for";
   const peg$c41 = "any";
-  const peg$c42 = "?if";
+  const peg$c42 = "?require";
   const peg$c43 = "?any";
   const peg$c44 = "\r\n";
 
@@ -273,7 +273,7 @@ function peg$parse(input, options) {
   const peg$e48 = peg$classExpectation([" ", "\t", "\r", "\n"], false, false, false);
   const peg$e49 = peg$literalExpectation("?for", false);
   const peg$e50 = peg$literalExpectation("any", false);
-  const peg$e51 = peg$literalExpectation("?if", false);
+  const peg$e51 = peg$literalExpectation("?require", false);
   const peg$e52 = peg$literalExpectation("?any", false);
   const peg$e53 = peg$classExpectation([" ", "\t"], false, false, false);
   const peg$e54 = peg$literalExpectation("\r\n", false);
@@ -2878,7 +2878,7 @@ function peg$parse(input, options) {
     let s0, s1, s2, s3;
 
     s0 = peg$currPos;
-    s1 = peg$parseIF();
+    s1 = peg$parseREQUIRE();
     if (s1 !== peg$FAILED) {
       s2 = peg$parse_();
       s3 = peg$parseJavascriptExpression();
@@ -3996,13 +3996,13 @@ function peg$parse(input, options) {
     return s0;
   }
 
-  function peg$parseIF() {
+  function peg$parseREQUIRE() {
     let s0, s1, s2;
 
     s0 = peg$currPos;
-    if (input.substr(peg$currPos, 3) === peg$c42) {
+    if (input.substr(peg$currPos, 8) === peg$c42) {
       s1 = peg$c42;
-      peg$currPos += 3;
+      peg$currPos += 8;
     } else {
       s1 = peg$FAILED;
       if (peg$silentFails === 0) { peg$fail(peg$e51); }

@@ -345,7 +345,7 @@ Any
   / ANY
 
 Guard
-  = IF _ action:JavascriptExpression {
+  = REQUIRE _ action:JavascriptExpression {
     return { action };
   }
 
@@ -439,8 +439,8 @@ FOR
 FOR_ANY
   = 'any' _Z
 
-IF
-  = '?if' _Z
+REQUIRE
+  = '?require' _Z
 
 ANY
   = '?any' _Z
