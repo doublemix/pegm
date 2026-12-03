@@ -454,10 +454,20 @@ EOF
   = '?eof' _Z
 
 _
-  = Whitespace*
+  = __?
 
 __
-  = Whitespace+
+  = Whitespace+ (Comment (Whitespace+ / EndOfFile))*
+
+Comment
+  = LineComment { return null }
+  / BlockComment { return null }
+
+LineComment
+  = '//' (!EndOfLine .)*
+
+BlockComment
+  = '/*' (!'*/' !'/*' . / BlockComment)*'*/'
 
 InLineWhitespace
   = [ \t]*
