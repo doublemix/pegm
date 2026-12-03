@@ -1189,7 +1189,7 @@ function compile(input, { target = 'node' } = {}) {
         index++
       }
       let finalCondition = characterClass.inverted ? raw`!${matched}` : raw`${matched}`;
-      classFn.addLine`if (${finalCondition}) { return ${success.asReference}(${peg$advance}()); } else { return ${failure.asReference}(${JSON.stringify({ class: characterClass })}); }`
+      classFn.addLine`if (${finalCondition}) { return ${success.asReference}(${peg$advance.asReference}()); } else { return ${failure.asReference}(${JSON.stringify({ class: characterClass })}); }`
       characterClass.asReference = classFn.asReference;
       parseFn.addLine`${classFn}`;
     }
