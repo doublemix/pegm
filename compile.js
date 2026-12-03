@@ -1248,7 +1248,7 @@ function compile(input, { target = 'node' } = {}) {
         if (classElement.type === 'character') {
           condition = raw`${c} === ${json(classElement.character)}`;
         } else if (classElement.type === 'range') {
-          condition = raw`(${c} >= ${json(classElement.start.character)} && ${c}   <= ${json(classElement.end.character)})`;
+          condition = raw`(${c} >= ${json(classElement.start.character)} && ${c} <= ${json(classElement.end.character)})`;
         } else {
           throw new Error(`Unknown class element type: ${classElement.type}`);
         }
