@@ -314,11 +314,11 @@ Literal
   = value:String { return { value }; }
 
 Class
-  = '[' inverted:'^'? elements:ClassElement* ']' {
+  = '[' inverted:'^'? hasDashElement:'-'? elements:ClassElement* ']' {
     return {
       type: 'class',
       inverted: inverted != null,
-      elements,
+      elements: hasDashElement ? [{ type: 'character', character: '-' }, ...elements] : elements,
     };
   }
 
