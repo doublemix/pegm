@@ -457,7 +457,10 @@ function generateAny(target, expression, code, context, secondaryTarget) {
 function generateLookahead(target, expression, code, context, secondaryTarget) {
   let mark = code.variable('m', { alwaysIncludeIndex: true });
   code.addLine`${mark} = ${context.utils.mark}();`
+  code.addLine`${context.utils.silentFails}++;`
   generateExpression(target, expression.expression, code, context, null);
+  code.addLine`${context.utils.silentFails}--;`
+  code.addLine`${mark}.reset();`
   if (expression.lookaheadType === 'positive') {
     code.add`if (${target}.s)`
   } else if (expression.lookaheadType === 'negative') {
@@ -465,7 +468,6 @@ function generateLookahead(target, expression, code, context, secondaryTarget) {
   }
   let thenBlock = new BlockWriter(code);
   code.addLine` ${thenBlock}`;
-  thenBlock.addLine`${mark}.reset();`
   assignTargets(thenBlock, target, secondaryTarget, raw`${context.utils.success}(null);`);
   let elseBlock = new BlockWriter(code);
   code.addLine`else ${elseBlock}`;
@@ -1100,8 +1102,11 @@ function compile(input, { target = 'node' } = {}) {
   parseFn.addLine`${success}`;
   let peg$maxFailurePosition = parseFn.variable('peg$maxFailurePosition');
   parseFn.addLine`${peg$maxFailurePosition} = null;`
+  let peg$silentFails = parseFn.variable('peg$silentFails');
+  parseFn.addLine`${peg$silentFails} = 0;`
   let failure = parseFunction(function peg$failure(expected = null) {
-    if (peg$maxFailurePosition === null || peg$index > peg$maxFailurePosition.position) {
+    if (peg$silentFails > 0) { /* do not record failures */ }
+    else if (peg$maxFailurePosition === null || peg$index > peg$maxFailurePosition.position) {
       peg$maxFailurePosition = {
         position: peg$index,
         line: peg$line,
@@ -1162,6 +1167,7 @@ function compile(input, { target = 'node' } = {}) {
       mark: markFn.asReference,
       success: success.asReference,
       failure: failure.asReference,
+      silentFails: peg$silentFails,
     }
   }
 
