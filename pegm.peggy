@@ -136,13 +136,62 @@ SequenceExpression
   }
 
 SequenceElement
-  = labels:Labels expression:PrefixedExpression {
+  = ComputedValue
+  / labels:Labels expression:PrefixedExpression {
       return {
         ...labels,
         expression,
       };
     }
-  / PluckedValue
+
+ComputedValue
+  = labels:ComputedValueLabels expression:JavascriptExpression {
+    return {
+      ...labels,
+      expression: {
+        type: 'value',
+        expression,
+      },
+    }
+  }
+
+ComputedValueLabels
+  = localName:(@Identifier '=')? pick:ComputedValuePick {
+    return {
+      localName: localName !== null ? { name: localName } : null,
+      ...pick,
+    }
+  }
+  / localName:Identifier '=' {
+    return {
+      localName: { name: localName },
+      isSpread: false,
+      pluckType: 'none',
+    }
+  }
+  / '=' {
+    return {
+      localName: null,
+      isSpread: false,
+      pluckType: 'none',
+    }
+  }
+
+ComputedValuePick
+  = '@' name:NamedPluckName? '=' {
+    return {
+      isSpread: false,
+      pluckType: name ? 'named' : 'standard',
+      pluckName: name ?? null,
+    }
+  }
+  / spreadTypeSigil:('@:' / '@')? '...' '=' {
+    return {
+      isSpread: true,
+      pluckType: spreadTypeSigil === '@:' ? 'named' : spreadTypeSigil === '@' ? 'standard' : 'none',
+      pluckName: null,
+    };
+  }
 
 Labels
   = localName:LocalName? pick:Pick? {
@@ -179,7 +228,7 @@ Pluck
       pluckName: name,
     }
   }
-  / '@' !(NamedPluckName '=' / '='){
+  / '@' {
     return {
       isSpread: false,
       pluckType: 'standard',
@@ -190,20 +239,6 @@ Pluck
 NamedPluckName
   = name:Identifier { return { type: 'identifier', name }; }
   / name:String { return { type: 'literal', name }; }
-
-PluckedValue
-  = '@' name:(NamedPluckName)? '=' expression:JavascriptExpression {
-    return {
-      localName: null,
-      isSpread: false,
-      pluckType: name ? 'named' : 'standard',
-      pluckName: name,
-      expression: {
-        type: 'value',
-        expression,
-      },
-    }
-  }
 
 PrefixedExpression
   = prefixInfo:Prefix? base:SuffixedExpression {
