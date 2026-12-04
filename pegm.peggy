@@ -311,14 +311,22 @@ RuleArgument
   = JavascriptExpression
 
 Literal
-  = value:String { return { value }; }
+  = value:String options:StringMatchOptions { return { value, ...options }; }
+
+StringMatchOptions
+  = isCaseInsensitive:'i'? {
+    return {
+      isCaseInsensitive: isCaseInsensitive != null,
+    }
+  }
 
 Class
-  = '[' inverted:'^'? hasDashElement:'-'? elements:ClassElement* ']' {
+  = '[' inverted:'^'? hasDashElement:'-'? elements:ClassElement* ']' options:StringMatchOptions {
     return {
       type: 'class',
       inverted: inverted != null,
       elements: hasDashElement ? [{ type: 'character', character: '-' }, ...elements] : elements,
+      ...options,
     };
   }
 
@@ -349,7 +357,7 @@ Guard
   }
 
 MatchText
-  = '*' expression:JavascriptExpression { return { expression }; }
+  = '*' expression:JavascriptExpression options:('#' @StringMatchOptions)? { return { expression, ...options }; }
 
 JavascriptExpression
   = name:Identifier { return { type: 'identifier', name }; }

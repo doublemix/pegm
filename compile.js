@@ -392,7 +392,7 @@ function assignTargets(code, target, secondaryTarget = null, assignmentLine) {
 }
 
 function generateLiteral(target, expression, code, context, secondaryTarget) {
-  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchText}(${json(expression.value)});`);
+  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchText}(${json(expression.value)}, ${json(expression.isCaseInsensitive)});`);
 }
 
 function generateRuleReference(target, expression, code, context, secondaryTarget) {
@@ -634,7 +634,7 @@ function generateGuard(target, expression, code, context, secondaryTarget) {
 function generateMatchText(target, expression, code, context, secondaryTarget) {
   let textToMatch = code.variable('tt', { alwaysIncludeIndex: true });
   code.addLine`${textToMatch} = ${generateActionCall(expression.expression, context.scope)};`
-  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchText}(${textToMatch})`);
+  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchText}(${textToMatch}, ${json(expression.isCaseInsensitive)});`);
   textToMatch.free();
 }
 
@@ -1173,11 +1173,12 @@ function compile(input, { target = 'node' } = {}) {
   });
   parseFn.addLine`${failure}`;
 
-  let matchTextFn = parseFunction(function peg$matchText(text) {
-    if (peg$source.substr(peg$index, text.length) === text) {
+  let matchTextFn = parseFunction(function peg$matchText(text, isCaseInsensitive) {
+    let sourceText = peg$source.substr(peg$index, text.length);
+    if (isCaseInsensitive ? sourceText.toLowerCase() === text.toLowerCase() : sourceText === text) {
       return peg$success(peg$advance(text.length));
     } else {
-      return peg$failure({ text });
+      return peg$failure({ text, ignoreCase: isCaseInsensitive });
     }
   })
   parseFn.addLine`${matchTextFn}`;
@@ -1236,29 +1237,34 @@ function compile(input, { target = 'node' } = {}) {
   for (let node of walkProgram(program)) {
     if (node.type === 'expression' && node.node.type === 'class') {
       let characterClass = node.node;
+      let isCaseInsensitive = characterClass.isCaseInsensitive;
+      let inverted = characterClass.inverted;
       let classFn = createFunction({ name: `peg$class$${characterClassIndex++}` });
       let c = classFn.variable('c');
-      let matched = classFn.variable('matched');
-      classFn.addLine`${matched} = false;`
       classFn.addLine`${c} = ${peg$source}.charAt(${peg$index});`
-      let index = 0
+      let regexClassBody = ''
+      if (inverted) {
+        regexClassBody += '^';
+      }
       for (let classElement of characterClass.elements) {
-        let lineStart = index === 0 ? 'if' : 'else if';
-        let condition
         if (classElement.type === 'character') {
-          condition = raw`${c} === ${json(classElement.character)}`;
+          regexClassBody += escapeClassElement(classElement.character);
         } else if (classElement.type === 'range') {
-          condition = raw`(${c} >= ${json(classElement.start.character)} && ${c} <= ${json(classElement.end.character)})`;
+          regexClassBody += `${escapeClassElement(classElement.start.character)}-${escapeClassElement(classElement.end.character)}`;
         } else {
           throw new Error(`Unknown class element type: ${classElement.type}`);
         }
-        classFn.addLine`${lineStart} (${condition}) { ${matched} = true; }`
-        index++
       }
-      let finalCondition = characterClass.inverted ? raw`!${matched}` : raw`${matched}`;
+      let regexClass = '[' + regexClassBody + ']';
+      let regex = '/' + regexClass + '/' + (isCaseInsensitive ? 'i' : '');
+      let finalCondition = raw`${regex}.test(${c})`;
       classFn.addLine`if (${finalCondition}) { return ${success.asReference}(${peg$advance.asReference}()); } else { return ${failure.asReference}(${JSON.stringify({ class: characterClass })}); }`
       characterClass.asReference = classFn.asReference;
       parseFn.addLine`${classFn}`;
+
+      function escapeClassElement(character) {
+        return character.replace(/[\\\]\-^]/g, '\\$&');
+      }
     }
   }
 
