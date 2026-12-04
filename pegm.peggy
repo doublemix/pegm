@@ -1,5 +1,5 @@
 Main
-  = _ @Program _
+  = LeadingWhitespace @Program _
 
 Program
   = fileInitializer:(@FileInitializer EndOfStatement _)?
@@ -470,7 +470,10 @@ BlockComment
   = '/*' (!'*/' !'/*' . / BlockComment)*'*/'
 
 InLineWhitespace
-  = [ \t]*
+  = ([ \t]+ (Comment ([ \t]+ / &EndOfLine / EndOfFile))*)?
+
+LeadingWhitespace
+  = Comment __ / _
 
 EndOfLine
   = '\r\n'
