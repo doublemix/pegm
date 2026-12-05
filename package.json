@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "cli.js",
   "scripts": {
+    "dev": "node web/dev.js",
     "build-parser:dev": "peggy -w pegm.peggy -o pegm.js",
     "build:web": "node web/build.js",
     "serve:web": "npm run build:web && node web/serve.js",

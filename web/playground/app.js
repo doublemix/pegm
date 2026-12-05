@@ -1,5 +1,7 @@
 (() => {
   const { compile } = window.pegm;
+  const DEV_GRAMMAR_KEY = 'pegm.dev.grammar';
+  const DEV_SOURCE_KEY = 'pegm.dev.source';
   const TIMEOUT_MS = 3000;
   const DEBOUNCE_MS = 1000;
   const $ = (id) => document.getElementById(id);
@@ -11,10 +13,21 @@
   let debounceTimer = null;
   let revision = 0;
 
-  $('grammar').value = `Main
+  const defaultGrammar = `Main
   = words:$([a-zA-Z]+)<' '>+ => (words.toUpperCase())
 `;
-  $('source').value = 'hello world';
+  const savedDevGrammar = typeof sessionStorage !== 'undefined'
+    ? sessionStorage.getItem(DEV_GRAMMAR_KEY)
+    : null;
+  const savedDevSource = typeof sessionStorage !== 'undefined'
+    ? sessionStorage.getItem(DEV_SOURCE_KEY)
+    : null;
+  $('grammar').value = savedDevGrammar === null ? defaultGrammar : savedDevGrammar;
+  $('source').value = savedDevSource === null ? 'hello world' : savedDevSource;
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.removeItem(DEV_GRAMMAR_KEY);
+    sessionStorage.removeItem(DEV_SOURCE_KEY);
+  }
 
   const grammarEditor = $('grammar');
   const fileTypes = [{ description: 'PEGM grammar', accept: { 'text/plain': ['.pegm'] } }];
@@ -37,6 +50,14 @@
     event.preventDefault();
     event.returnValue = '';
   }
+
+  window.addEventListener('pegm:dev-reload', () => {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(DEV_GRAMMAR_KEY, grammarEditor.value);
+      sessionStorage.setItem(DEV_SOURCE_KEY, $('source').value);
+    }
+    window.removeEventListener('beforeunload', warnBeforeLeaving);
+  });
 
   function updateFileStatus() {
     const dirty = isGrammarDirty();
