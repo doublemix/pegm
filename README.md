@@ -17,6 +17,11 @@ pages after successful builds. The playground temporarily preserves its
 grammar and source text across development reloads and does not show the
 unsaved-changes prompt.
 
+`pegm.js` is generated from `pegm.peggy` and is intentionally ignored by Git.
+Running `npm ci` or `npm install` generates it automatically, and
+`npm run build:web` regenerates it whenever the grammar is newer. The
+generated file can be deleted at any time.
+
 Open `http://localhost:8080/` for the home page or
 `http://localhost:8080/playground/` for the playground. Set `PORT` to use
 a different local port. Run `npm run build:web` to generate the browser

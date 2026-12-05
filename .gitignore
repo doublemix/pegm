@@ -2,4 +2,5 @@
 /scratch/
 /todos.*
 .vscode/launch.json
+/pegm.js
 /web/dist/
