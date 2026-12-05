@@ -286,7 +286,9 @@ Suffix
   }
 
 Optional
-  = '?'
+  = '?' {
+    return {}
+  }
 
 Quantifier
   = '*' { return { type: 'zeroOrMore' } }
