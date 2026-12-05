@@ -1,5 +1,26 @@
 const { parse } = require('./pegm');
 
+const nonPrintable = Object.prototype.hasOwnProperty.call(RegExp.prototype, "unicode")
+  ? new RegExp("[\\p{C}\\p{Mn}\\p{Mc}]", "gu")
+  : null;
+function unicodeEscape(s) {
+  if (nonPrintable) {
+    return s.replace(nonPrintable, ch => "\\u{" + hex(ch) + "}");
+  }
+  return s;
+}
+
+function escape(s, special) {
+  return unicodeEscape(s
+    .replace(special, "\\$&")
+    .replace(/\0/g, "\\0")
+    .replace(/\t/g, "\\t")
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/[\x00-\x0F]/g, ch => "\\x0" + hex(ch))
+    .replace(/[\x10-\x1F\x7F-\x9F]/g, ch => "\\x" + hex(ch)));
+}
+
 function* enumerate(iterable) {
   let index = 0;
   for (let item of iterable) {
@@ -1263,7 +1284,7 @@ function compile(input, { target = 'node' } = {}) {
       parseFn.addLine`${classFn}`;
 
       function escapeClassElement(character) {
-        return character.replace(/[\\\]\-^]/g, '\\$&');
+        return escape(character, /[\\\]\-^]/g);
       }
     }
   }
