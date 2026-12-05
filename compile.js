@@ -971,22 +971,18 @@ const expressionTypeInfo = {
 }
 
 function mapSequenceItemForReturnType(item, index) {
-  let { localName: explicitLocalName, isSpread, pluckType, pluckName = null } = item;
+  let { isSpread, pluckType, pluckName = null } = item;
 
   let isStandardPluck = pluckType === 'standard';
   let isNamedPluck = pluckType === 'named';
   let isPluck = isStandardPluck || isNamedPluck;
 
-  let localName = item.localNameInfo?.resolvedLocalName ?? null;
+  let localNameInfo = item.localNameInfo ?? null;
+  let localName = localNameInfo?.resolvedLocalName ?? null;
 
   let actualPluckName = pluckName?.name ?? null;
 
-  let expressionType = expressionTypeInfo[item.expression.type];
-  if (!expressionType) {
-    throw new Error(`Missing expression type info: ${item.expression.type}`);
-  }
-  let isUnpicked = expressionType?.unpicked;
-  let hasValue = expressionType.hasValue instanceof Function ? expressionType.hasValue(item.expression) : expressionType.hasValue;
+  let { unpicked: isUnpicked, hasValue } = getExpressionTypeInfo(item.expression);
 
   return {
     index,
@@ -994,13 +990,24 @@ function mapSequenceItemForReturnType(item, index) {
     isNamedPluck,
     isPluck,
     isSpread,
-    hasExplicitLocalName: explicitLocalName !== null,
     localName,
     pluckName: actualPluckName,
     isUnpicked,
     hasValue,
   }
 }
+
+function getExpressionTypeInfo(expression) {
+  let expressionType = expressionTypeInfo[expression.type];
+  if (!expressionType) {
+    throw new Error(`Missing expression type info: ${expression.type}`);
+  }
+  return {
+    unpicked: expressionType.unpicked,
+    hasValue: expressionType.hasValue instanceof Function ? expressionType.hasValue(expression) : expressionType.hasValue,
+  };
+}
+
 function addSequenceReturnType(sequence) {
   let { items: sequenceItems, returnExpression } = sequence;
 
@@ -1042,9 +1049,6 @@ function addSequenceReturnType(sequence) {
 
     if (hasPluck) pickedItems = items.filter(item => item.isPluck || item.isSpread);
     else pickedItems = items.filter(item => !item.isUnpicked);
-
-    if (pickedItems.some(item => !item.hasValue))
-      throw new Error(`Cannot return value from expression without a value`);
 
     if (returnType === 'named') {
       returnInfo = {
@@ -1414,6 +1418,29 @@ function compile(input, { target = 'node' } = {}) {
   for (let node of walkProgram(program)) {
     if (node.type === 'expression' && node.node.type === 'sequence') {
       addSequenceReturnType(node.node);
+    }
+  }
+
+  /* check whether values are used only from expressions that produce values */
+  for (let node of walkProgram(program)) {
+    if (node.type === 'expression' && node.node.type === 'sequence') {
+      let sequence = node.node;
+      for (let item of sequence.items) {
+        if (item.pluckType == null) throw new Error('programming error: pluckType is not set')
+        let isValueUsed = item.localNameInfo !== undefined || item.isSpread || item.pluckType !== 'none';
+        let expressionTypeInfo = getExpressionTypeInfo(item.expression)
+        if (isValueUsed && !expressionTypeInfo.hasValue) {
+          throw new Error(`Cannot select value from unvalued expression`);
+        }
+      }
+    }
+
+    if (node.type === 'expression' && node.node.type === 'defaultValue') {
+      let defaultValue = node.node;
+      let expressionTypeInfo = getExpressionTypeInfo(defaultValue.expression);
+      if (!expressionTypeInfo.hasValue) {
+        throw new Error(`Cannot use unvalued expression in null-coalescing expression`);
+      }
     }
   }
 
