@@ -80,7 +80,7 @@ function createFunction({ name, parent } = {}) {
   return createdFunction;
 }
 
-/* TODO delete this, the variable references aren't resolved against there real names */
+/* TODO delete this, the variable references aren't resolved against their real names */
 function parseFunction(fn) {
   let fnString = fn.toString();
   // TODO assuming function declaration on first line
@@ -167,8 +167,8 @@ class FunctionWriter extends CodeWriter {
     if (this.namesDeclared.has(name)) {
       return true;
     }
-    if (this.parent) {
-      return this.parent.isNameDeclared(name);
+    if (this.parent && this.parent.isNameDeclared(name)) {
+      return true;
     }
     return false;
   }
@@ -177,8 +177,8 @@ class FunctionWriter extends CodeWriter {
     if (this.namesInUse.has(name)) {
       return true;
     }
-    if (this.parent) {
-      return this.parent.isNameDeclared(name);
+    if (this.parent && this.parent.isNameDeclared(name)) {
+      return true;
     }
     return false;
   }
@@ -793,7 +793,9 @@ class BlockWriter extends CodeWriter {
   }
 
   isNameDeclared(name) {
-    if (this.parent) this.parent.isNameDeclared(name);
+    if (this.parent && this.parent.isNameDeclared(name)) {
+      return true;
+    }
     return false;
   }
 

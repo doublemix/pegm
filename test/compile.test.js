@@ -8,7 +8,11 @@ test('generated character classes use peg$advance and helper references without 
   = [a-z] [0-9] [a-z]`, { target: 'browser' });
 
   assert.equal(result.success, true);
-  assert.equal((result.code.match(/function peg\$class\$/g) ?? []).length, 3);
+  const classHelpers = result.code.match(/function peg\$class\$\d+\(\) \{[\s\S]*?\n  \}/g) ?? [];
+  assert.equal(classHelpers.length, 3);
+  for (const helper of classHelpers) {
+    assert.match(helper, /return peg\$success\(peg\$advance\(\)\)/);
+  }
   for (const helperName of [
     'peg$advance',
     'peg$success',
@@ -24,10 +28,30 @@ test('generated character classes use peg$advance and helper references without 
       `${helperName} should be emitted once`,
     );
   }
-  assert.equal((result.code.match(/return peg\$success\(peg\$advance\(\)\)/g) ?? []).length, 3);
-
   const execute = new Function(`${result.code}\nreturn parse;`);
   const parse = execute();
   assert.equal(parse('a1z').success, true);
   assert.equal(parse('A1z').success, false);
+});
+
+test('template arguments preserve enclosing sequence locals', () => {
+  const result = compile(`Main
+  = MainCore(0)
+
+MainCore(parameter)
+  = localName:Expression
+    Templated<Parameterized(parameter)>()
+
+Templated<T>()
+  = T
+
+Parameterized(parameter)
+  = ?empty
+
+Expression
+  = ?empty`, { target: 'browser' });
+
+  assert.equal(result.success, true);
+  const parse = new Function(`${result.code}\nreturn parse;`)();
+  assert.deepEqual(parse(''), { success: true, value: [null, null] });
 });
