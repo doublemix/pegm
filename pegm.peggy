@@ -34,7 +34,7 @@ Rule
   }
 
 RuleHeader
-  = name:Identifier parameters:RuleParameters? __ Equals __ {
+  = name:Identifier parameters:RuleParameters __ Equals __ {
     return {
       name,
       parameters,
@@ -51,6 +51,15 @@ RuleParameters
         valueParameters: valueParameters,
       };
     }
+  / Empty {
+    return {
+      templateParameters: [],
+      valueParameters: {
+        parameters: [],
+        restParameter: null,
+      },
+    }
+  }
 
 RuleTemplateParameters
   = '<' _ @RuleTemplateParameter|1.., _ ',' _| _ '>'
@@ -64,13 +73,42 @@ RuleTemplateParameter
   }
 
 RuleValueParameters
-  = '(' _ @RuleValueParameter|.., _ ',' _| _ ')'
+  = '(' _ @RuleValueParameterList _ ')'
+
+RuleValueParameterList
+  = parameters:RuleValueParameter|1.., _ ',' _| restParameter:(_ ',' @(_ @RuleRestValueParameter)?)? {
+    return {
+      parameters,
+      restParameter,
+    };
+  }
+  / restParameter:RuleRestValueParameter {
+    return {
+      parameters: [],
+      restParameter,
+    };
+  }
+  / Empty {
+    return {
+      parameters: [],
+      restParameter: null,
+    }
+  }
 
 RuleValueParameter
   = name:Identifier defaultValue:(_ '=' _ @JavascriptExpression)? {
       return {
+        type: 'normal',
         name,
         defaultValue,
+      };
+  }
+
+RuleRestValueParameter
+  = '...' name:Identifier {
+      return {
+        type: 'rest',
+        name,
       };
   }
 
@@ -342,10 +380,18 @@ RuleTemplateArgument
   = Expression
 
 RuleValueArguments
-  = '(' _ @RuleArgument|.., _ ',' _| _ ')'
+  = '(' _ @RuleValueArgumentList _ ')'
 
-RuleArgument
-  = JavascriptExpression
+RuleValueArgumentList
+  = @RuleValueArgument|1.., _ ',' _| (_ ',')? 
+  / Empty {
+    return [];
+  }
+
+RuleValueArgument
+  = isSpread:'...'? expression:JavascriptExpression {
+    return { isSpread: isSpread != null, expression };
+  }
 
 Literal
   = value:String options:StringMatchOptions { return { value, ...options }; }
@@ -527,3 +573,6 @@ EndOfLine
 
 EndOfFile
   = !.
+
+Empty
+  = ''

@@ -55,3 +55,31 @@ Expression
   const parse = new Function(`${result.code}\nreturn parse;`)();
   assert.deepEqual(parse(''), { success: true, value: [null, null] });
 });
+
+test('spread arguments feed fixed and rest parameters in order', () => {
+  const result = compile(`{{ const values = [undefined, 2, 3]; }}
+Main
+  = Capture(...values, 4)
+
+Capture(value = 9, ...rest)
+  = @=({ value, rest })`, { target: 'browser' });
+
+  assert.equal(result.success, true);
+  const parse = new Function(`${result.code}\nreturn parse;`)();
+  assert.deepEqual(parse(''), {
+    success: true,
+    value: { value: 9, rest: [2, 3, 4] },
+  });
+});
+
+test('rest parameters collect an empty argument list', () => {
+  const result = compile(`Main
+  = Capture()
+
+Capture(...rest)
+  = @=rest`, { target: 'browser' });
+
+  assert.equal(result.success, true);
+  const parse = new Function(`${result.code}\nreturn parse;`)();
+  assert.deepEqual(parse(''), { success: true, value: [] });
+});

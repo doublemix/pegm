@@ -199,11 +199,11 @@ class FunctionWriter extends CodeWriter {
     this.namesInUse.delete(name);
   }
 
-  parameter(requestedName, initializer) {
+  parameter(requestedName, initializer, isRest = false) {
     let name = this.getNonConflictingName(requestedName);
     this.namesInUse.add(name);
     this.namesDeclared.add(name);
-    this.parameters.push({ name, initializer });
+    this.parameters.push({ name, initializer, isRest });
     return new Identifier(name);
   }
 
@@ -226,6 +226,9 @@ class FunctionWriter extends CodeWriter {
     for (let [index, parameter] of enumerate(this.parameters)) {
       if (index > 0) {
         yield { type: 'write', content: ', ' };
+      }
+      if (parameter.isRest) {
+        yield { type: 'write', content: '...' };
       }
       yield { type: 'write', content: parameter.name };
       if (parameter.initializer) {
@@ -459,7 +462,10 @@ function generateRuleReference(target, expression, code, context, secondaryTarge
       if (overallParameterIndex > 0) {
         ruleFunctionCall.add`, `
       }
-      ruleFunctionCall.add`${generateActionCall(argument, context.scope)}`;
+      if (argument.isSpread) {
+        ruleFunctionCall.add`...`;
+      }
+      ruleFunctionCall.add`${generateActionCall(argument.expression, context.scope)}`;
 
       overallParameterIndex++;
     }
@@ -857,7 +863,7 @@ function* walkRule(rule) {
       yield* walkExpression(parameter.defaultValue);
     }
   }
-  for (let parameter of rule.valueParameters) {
+  for (let parameter of rule.valueParameters.parameters) {
     if (parameter.defaultValue) {
       yield* walkJavascriptExpression(parameter.defaultValue);
     }
@@ -920,7 +926,7 @@ function* walkExpression(expression) {
     }
     if (expression.valueArguments) {
       for (let argument of expression.valueArguments) {
-        yield* walkJavascriptExpression(argument);
+        yield* walkJavascriptExpression(argument.expression);
       }
     }
   }
@@ -1387,8 +1393,16 @@ function compile(input, { target = 'node' } = {}) {
   for (let node of walkProgram(program)) {
     if (node.type === 'rule') {
       let rule = node.node;
-      for (let parameter of rule.valueParameters) {
+      for (let parameter of rule.valueParameters.parameters) {
         let localName = parameter.name
+        parameter.localNameInfo = {
+          id: nextLocalNameId++,
+          resolvedLocalName: localName,
+        };
+      }
+      if (rule.valueParameters.restParameter) {
+        let parameter = rule.valueParameters.restParameter;
+        let localName = parameter.name;
         parameter.localNameInfo = {
           id: nextLocalNameId++,
           resolvedLocalName: localName,
@@ -1504,7 +1518,7 @@ function compile(input, { target = 'node' } = {}) {
         }
         if (expression.valueArguments) {
           for (let argument of expression.valueArguments) {
-            argument.scope = scope;
+            argument.expression.scope = scope;
           }
         }
         handled = true;
@@ -1534,11 +1548,14 @@ function compile(input, { target = 'node' } = {}) {
       }
     }
     let scope = [];
-    for (let parameter of rule.valueParameters) {
+    for (let parameter of rule.valueParameters.parameters) {
       if (parameter.defaultValue) {
         parameter.defaultValue.scope = scope;
       }
       scope = [...scope, parameter.localNameInfo];
+    }
+    if (rule.valueParameters.restParameter) {
+      scope = [...scope, rule.valueParameters.restParameter.localNameInfo];
     }
     walkExpressionWithScope(rule.body, scope);
   }
@@ -1606,12 +1623,17 @@ function compile(input, { target = 'node' } = {}) {
     }
 
     let scope = new Map();
-    for (let parameter of parsedRule.rule.valueParameters) {
+    for (let parameter of parsedRule.rule.valueParameters.parameters) {
       let initializer = null;
       if (parameter.defaultValue) {
         initializer = generateActionCall(parameter.defaultValue, scope)
       }
       let addedParameter = ruleFn.parameter('peg$param$' + parameter.localNameInfo.resolvedLocalName, initializer);
+      scope.set(parameter.localNameInfo.id, addedParameter);
+    }
+    if (parsedRule.rule.valueParameters.restParameter) {
+      let parameter = parsedRule.rule.valueParameters.restParameter;
+      let addedParameter = ruleFn.parameter('peg$param$' + parameter.localNameInfo.resolvedLocalName, undefined, true);
       scope.set(parameter.localNameInfo.id, addedParameter);
     }
 
