@@ -353,7 +353,7 @@ PrimaryExpression
   / ANY { return { type: 'any' }; }
   / EMPTY { return { type: 'empty' }; }
   / FAIL { return { type: 'fail' }; }
-  / EOF { return { type: 'eof' }; }
+  / EOI { return { type: 'eoi' }; }
 
 RuleReference
   = !RuleHeader name:Identifier args:RuleArguments? {
@@ -541,8 +541,8 @@ EMPTY
 FAIL
   = '?fail' _Z
 
-EOF
-  = '?eof' _Z
+EOI
+  = '?eoi' _Z
 
 _
   = __?

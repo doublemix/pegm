@@ -284,7 +284,7 @@ function generateExpression(target, expression, code, context, secondaryTarget =
   else if (expression.type === 'ruleReference') generateRuleReference(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'class') generateClass(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'any') generateAny(target, expression, code, context, secondaryTarget);
-  else if (expression.type === 'eof') generateEof(target, expression, code, context, secondaryTarget);
+  else if (expression.type === 'eoi') generateEoi(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'empty') generateEmpty(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'fail') generateFail(target, expression, code, context, secondaryTarget);
   else if (expression.type === 'lookahead') generateLookahead(target, expression, code, context, secondaryTarget);
@@ -484,8 +484,8 @@ function generateAny(target, expression, code, context, secondaryTarget) {
   assignTargets(code, target, secondaryTarget, raw`${context.utils.matchAny}();`);
 }
 
-function generateEof(target, expression, code, context, secondaryTarget) {
-  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchEof}();`);
+function generateEoi(target, expression, code, context, secondaryTarget) {
+  assignTargets(code, target, secondaryTarget, raw`${context.utils.matchEoi}();`);
 }
 
 function generateEmpty(target, expression, code, context, secondaryTarget) {
@@ -948,7 +948,7 @@ function* walkExpression(expression) {
     yield* walkJavascriptExpression(expression.expression);
   }
   else if (expression.type === 'any') { }
-  else if (expression.type === 'eof') { }
+  else if (expression.type === 'eoi') { }
   else if (expression.type === 'empty') { }
   else if (expression.type === 'fail') { }
   else {
@@ -967,7 +967,7 @@ const expressionTypeInfo = {
   ruleReference: { unpicked: false, hasValue: true },
   class: { unpicked: false, hasValue: true },
   any: { unpicked: false, hasValue: true },
-  eof: { unpicked: true, hasValue: false },
+  eoi: { unpicked: true, hasValue: false },
   empty: { unpicked: true, hasValue: false },
   fail: { unpicked: true, hasValue: false },
   lookahead: { unpicked: true, hasValue: (expression) => expression.lookaheadType === 'positive' },
@@ -1229,14 +1229,14 @@ function compile(input, { target = 'node' } = {}) {
   })
   parseFn.addLine`${matchAnyFn}`;
 
-  let matchEofFn = parseFunction(function peg$matchEof() {
+  let matchEoiFn = parseFunction(function peg$matchEoi() {
     if (peg$index === peg$source.length) {
       return peg$success(null);
     } else {
-      return peg$failure({ eof: true });
+      return peg$failure({ eoi: true });
     }
   })
-  parseFn.addLine`${matchEofFn}`;
+  parseFn.addLine`${matchEoiFn}`;
 
   let markFn = parseFunction(function peg$mark() {
     let position = peg$index;
@@ -1262,7 +1262,7 @@ function compile(input, { target = 'node' } = {}) {
     utils: {
       matchText: matchTextFn.asReference,
       matchAny: matchAnyFn.asReference,
-      matchEof: matchEofFn.asReference,
+      matchEoi: matchEoiFn.asReference,
       mark: markFn.asReference,
       success: success.asReference,
       failure: failure.asReference,
@@ -1527,7 +1527,7 @@ function compile(input, { target = 'node' } = {}) {
         }
         handled = true;
       }
-      if (expression.type === 'class' || expression.type === 'literal' || expression.type === 'any' || expression.type === 'eof' || expression.type === 'empty' || expression.type === 'fail') {
+      if (expression.type === 'class' || expression.type === 'literal' || expression.type === 'any' || expression.type === 'eoi' || expression.type === 'empty' || expression.type === 'fail') {
         handled = true;
       }
       if (expression.type === 'matchText') {
