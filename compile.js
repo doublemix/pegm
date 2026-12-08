@@ -548,19 +548,22 @@ function generateRepeated(target, expression, code, context, secondaryTarget) {
   } else if (quantifier.type === 'count') {
     countVariable = code.variable('count', { alwaysIncludeIndex: true });
     code.addLine`${countVariable} = ${generateActionCall(quantifier.count, context.scope)};`
+    code.addLine`if (typeof ${countVariable} !== 'number') throw new Error('quantifier count must be a number');`
     min = countVariable;
     max = countVariable;
   } else if (quantifier.type === 'range') {
     if (quantifier.min) {
       minVariable = code.variable('min', { alwaysIncludeIndex: true });
-      code.addLine`${minVariable} = ${generateActionCall(quantifier.min, context.scope)};`
+      code.addLine`${minVariable} = ${generateActionCall(quantifier.min, context.scope)} ?? null;`
+      code.addLine`if (typeof ${minVariable} !== 'number' && ${minVariable} !== null) throw new Error('quantifier min must be a number or null-ish');`
       min = minVariable;
     } else {
       min = null;
     }
     if (quantifier.max) {
       maxVariable = code.variable('max', { alwaysIncludeIndex: true });
-      code.addLine`${maxVariable} = ${generateActionCall(quantifier.max, context.scope)};`
+      code.addLine`${maxVariable} = ${generateActionCall(quantifier.max, context.scope)} ?? null;`
+      code.addLine`if (typeof ${maxVariable} !== 'number' && ${maxVariable} !== null) throw new Error('quantifier max must be a number or null-ish');`
       max = maxVariable;
     } else {
       max = null;
@@ -600,13 +603,13 @@ function generateRepeatedExpression(target, expression, separator, min, max, cod
   }
   loop.addLine`${mark} = ${context.utils.mark}();`
   if (max !== null) {
-    loop.addLine`if (${index} >= ${max}) { break; }`
+    loop.addLine`if (${max} !== null && ${index} >= ${max}) { break; }`
   }
   code.addLine`${mark}.reset();`
   let successBlock = code
   if (min !== null) {
     let finalBlock = new BlockWriter(code);
-    code.addLine`if (${index} < ${min}) ${finalBlock}`;
+    code.addLine`if (${min} !== null && ${index} < ${min}) ${finalBlock}`;
     assignTargets(finalBlock, target, secondaryTarget, raw`${context.utils.failure}();`);
     successBlock = new BlockWriter(code);
     code.addLine`else ${successBlock}`;
@@ -661,6 +664,7 @@ function generateGuard(target, expression, code, context, secondaryTarget) {
 function generateMatchText(target, expression, code, context, secondaryTarget) {
   let textToMatch = code.variable('tt', { alwaysIncludeIndex: true });
   code.addLine`${textToMatch} = ${generateActionCall(expression.expression, context.scope)};`
+  code.addLine`if (typeof ${textToMatch} !== 'string') throw new Error('expression must return a string to match text');`
   assignTargets(code, target, secondaryTarget, raw`${context.utils.matchText}(${textToMatch}, ${json(expression.isCaseInsensitive)});`);
   textToMatch.free();
 }
