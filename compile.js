@@ -1458,8 +1458,8 @@ function compile(input, { target = 'node' } = {}) {
     if (node.type === 'expression' && node.node.type === 'defaultValue') {
       let defaultValue = node.node;
       let expressionTypeInfo = getExpressionTypeInfo(defaultValue.expression);
-      if (!expressionTypeInfo.hasValue) {
-        throw new Error(`Cannot use unvalued expression in null-coalescing expression`);
+      if (expressionTypeInfo.unpicked) {
+        throw new Error(`Cannot use ignored expressions in null-coalescing expression`);
       }
     }
   }
