@@ -146,7 +146,7 @@ ActionExpression
       expression,
     };
   }
-  / expression:PrefixedExpression __ '??' __ defaultValue:JavascriptExpression {
+  / expression:(BareComputedValue / PrefixedExpression) __ '??' __ defaultValue:JavascriptExpression {
     return {
       type: 'defaultValue',
       expression,
@@ -181,6 +181,14 @@ SequenceElement
         expression,
       };
     }
+
+BareComputedValue
+  = '=' expression:JavascriptExpression {
+    return {
+      type: 'value',
+      expression,
+    };
+  }
 
 ComputedValue
   = labels:ComputedValueLabels expression:JavascriptExpression {
