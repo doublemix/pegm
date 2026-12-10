@@ -83,3 +83,27 @@ Capture(...rest)
   const parse = new Function(`${result.code}\nreturn parse;`)();
   assert.deepEqual(parse(''), { success: true, value: [] });
 });
+
+test('computed named plucks evaluate keys in scope and release key variables', () => {
+  const result = compile(`Main
+  = (key:Key @[(key + '1')]:A) (key:Key @[(key + '2')]=key)
+
+Key
+  = 'x'
+
+A
+  = 'y'`, { target: 'browser' });
+
+  assert.equal(result.success, true);
+  const parse = new Function(`${result.code}\nreturn parse;`)();
+  assert.deepEqual(parse('xyx'), {
+    success: true,
+    value: [{ x1: 'y' }, { x2: 'x' }],
+  });
+
+  const mainRule = result.code.match(/function peg\$rule\$Main\([^]*?\n  \}/)?.[0];
+  assert.ok(mainRule);
+  const declarations = mainRule.match(/^\s*let ([^;]+);/m)?.[1] ?? '';
+  const keyVariables = declarations.split(', ').filter(name => /^k\d+$/.test(name));
+  assert.equal(keyVariables.length, 1);
+});

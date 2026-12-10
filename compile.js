@@ -326,6 +326,7 @@ function generateChoice(target, expression, code, context, secondaryTarget) {
 function generateSequence(target, expression, code, context, secondaryTarget) {
   let i = 0
   let itemVariables = []
+  let itemKeyVariables = []
   let currentScope = context.scope;
   for (let item of expression.items) {
     let currentCode = code
@@ -333,6 +334,13 @@ function generateSequence(target, expression, code, context, secondaryTarget) {
       let block = new BlockWriter(code);
       currentCode = block;
       code.addLine`if (${target}.s) ${block}`;
+    }
+    if (item.pluckName?.type === 'computed') {
+      let itemKeyVariable = code.variable('k', { alwaysIncludeIndex: true });
+      itemKeyVariables.push(itemKeyVariable);
+      currentCode.addLine`${itemKeyVariable} = ${generateActionCall(item.pluckName.expression, currentScope)}`;
+    } else {
+      itemKeyVariables.push(null);
     }
     let itemVariable = code.variable('s', { alwaysIncludeIndex: true });
     itemVariables.push(itemVariable);
@@ -353,11 +361,18 @@ function generateSequence(target, expression, code, context, secondaryTarget) {
       if (index > 0) {
         returnExpression.add`, `
       }
+      let itemVariable = itemVariables[item.index];
       if (item.isSpread) {
-        returnExpression.add`...${itemVariables[item.index]}.v`
+        returnExpression.add`...${itemVariable}.v`
+      } else if (item.isComputed) {
+        let keyVariable = itemKeyVariables[item.index];
+        if (keyVariable === null) {
+          throw new Error(`Missing key variable for computed pluck name`);
+        }
+        returnExpression.add`[${keyVariable}]: ${itemVariable}.v`
       } else {
         let key = item.key;
-        returnExpression.add`${json(key)}: ${itemVariables[item.index]}.v`
+        returnExpression.add`${json(key)}: ${itemVariable}.v`
       }
     }
     returnExpression.add` }`
@@ -404,6 +419,9 @@ function generateSequence(target, expression, code, context, secondaryTarget) {
 
   for (let itemVariable of itemVariables) {
     itemVariable.free();
+  }
+  for (let itemKeyVariable of itemKeyVariables) {
+    itemKeyVariable?.free();
   }
 }
 
@@ -879,6 +897,9 @@ function* walkExpression(expression) {
   yield { type: 'expression', node: expression };
   if (expression.type === 'sequence') {
     for (let item of expression.items) {
+      if (item.pluckName?.type === 'computed') {
+        yield* walkJavascriptExpression(item.pluckName.expression);
+      }
       yield* walkExpression(item.expression);
     }
     if (expression.returnExpression) {
@@ -993,6 +1014,7 @@ function mapSequenceItemForReturnType(item, index) {
   let localName = localNameInfo?.resolvedLocalName ?? null;
 
   let actualPluckName = pluckName?.name ?? null;
+  let isComputedPluckName = pluckName?.type === 'computed';
 
   let { unpicked: isUnpicked, hasValue } = getExpressionTypeInfo(item.expression);
 
@@ -1004,6 +1026,7 @@ function mapSequenceItemForReturnType(item, index) {
     isSpread,
     localName,
     pluckName: actualPluckName,
+    isComputedPluckName,
     isUnpicked,
     hasValue,
   }
@@ -1071,6 +1094,7 @@ function addSequenceReturnType(sequence) {
             index: item.index,
             key: name,
             isSpread: item.isSpread,
+            isComputed: item.isComputedPluckName,
           }
         })
       }
@@ -1477,6 +1501,9 @@ function compile(input, { target = 'node' } = {}) {
       if (expression.type === 'sequence') {
         let sequenceScope = scope;
         for (let item of expression.items) {
+          if (item.pluckName?.type === 'computed') {
+            item.pluckName.expression.scope = sequenceScope;
+          }
           walkExpressionWithScope(item.expression, sequenceScope);
           let localNameInfo = item.localNameInfo;
           if (localNameInfo) {

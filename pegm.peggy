@@ -277,6 +277,7 @@ Pluck
 NamedPluckName
   = name:Identifier { return { type: 'identifier', name }; }
   / name:String { return { type: 'literal', name }; }
+  / '[' _ expression:JavascriptExpression _ ']' { return { type: 'computed', expression }; }
 
 PrefixedExpression
   = prefixInfo:Prefix? base:SuffixedExpression {
