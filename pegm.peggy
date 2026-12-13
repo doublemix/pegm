@@ -450,6 +450,7 @@ Guard
 
 MatchText
   = '*' expression:JavascriptExpression options:('#' @StringMatchOptions)? { return { expression, ...options }; }
+  / '`' &('(' / '{') expression:JavascriptExpression '`' options:(@StringMatchOptions)? { return { expression, ...options }; }
 
 JavascriptExpression
   = name:Identifier { return { type: 'identifier', name }; }
